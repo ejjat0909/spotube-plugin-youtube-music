@@ -992,6 +992,19 @@ class YouTube(
 
     suspend fun playlist(playlistId: String): Result<PlaylistPage> =
         runCatching {
+            val signedIn = playlistPage(playlistId, anonymous = false)
+            if (signedIn.songs.isNotEmpty()) return@runCatching signedIn
+            // Signed in, some of YouTube Music's own playlists come back with no songs; signed out they don't.
+            runCatching { playlistPage(playlistId, anonymous = true) }
+                .getOrNull()
+                ?.takeIf { it.songs.isNotEmpty() }
+                ?: signedIn
+        }
+
+    private suspend fun playlistPage(
+        playlistId: String,
+        anonymous: Boolean,
+    ): PlaylistPage {
             val normalizedId = playlistId.removePrefix("VL")
             val response =
                 innerTube
@@ -999,6 +1012,7 @@ class YouTube(
                         client = WEB_REMIX,
                         browseId = "VL$normalizedId",
                         setLogin = true,
+                        anonymous = anonymous,
                     ).body<BrowseResponse>()
             val base =
                 response.contents
@@ -1027,7 +1041,7 @@ class YouTube(
                     ?.firstNotNullOfOrNull { it.menuRenderer?.items }
                     ?: detailHeader?.menu?.menuRenderer?.items
 
-            PlaylistPage(
+            return PlaylistPage(
                 playlist =
                     PlaylistItem(
                         id = normalizedId,
@@ -1103,8 +1117,7 @@ class YouTube(
                         ?.secondaryContents
                         ?.sectionListRenderer
                         ?.contents
-                        ?.firstOrNull()
-                        ?.musicPlaylistShelfRenderer
+                        ?.firstNotNullOfOrNull { it.musicPlaylistShelfRenderer }
                         ?.contents
                         ?.getItems()
                         ?.mapNotNull {
@@ -1116,8 +1129,7 @@ class YouTube(
                         ?.secondaryContents
                         ?.sectionListRenderer
                         ?.contents
-                        ?.firstOrNull()
-                        ?.musicPlaylistShelfRenderer
+                        ?.firstNotNullOfOrNull { it.musicPlaylistShelfRenderer }
                         ?.contents
                         ?.getContinuation()
                         ?: response.contents
@@ -1125,8 +1137,7 @@ class YouTube(
                             ?.secondaryContents
                             ?.sectionListRenderer
                             ?.contents
-                            ?.firstOrNull()
-                            ?.musicPlaylistShelfRenderer
+                        ?.firstNotNullOfOrNull { it.musicPlaylistShelfRenderer }
                             ?.continuations
                             ?.getContinuation(),
                 continuation =
@@ -1137,7 +1148,7 @@ class YouTube(
                         ?.continuations
                         ?.getContinuation(),
             )
-        }
+    }
 
     suspend fun playlistContinuation(continuation: String): Result<PlaylistContinuationPage> =
         runCatching {

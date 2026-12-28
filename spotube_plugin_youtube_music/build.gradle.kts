@@ -18,10 +18,10 @@ plugins {
 
 spotubePlugin {
     name = "YouTube Music"
-    version = "0.2.1"
+    version = "0.2.3"
     apiVersion = "0.1.0"
     description = "YouTube Music plugin for Spotube metadata fetching"
-    author = "Piper Plumber"
+    author = "Piper Plumber, ejjat0909"
     capabilities = listOf(
         PluginCapability.PERSISTENT_STORAGE,
         PluginCapability.NETWORK_REQUESTS,
@@ -31,8 +31,8 @@ spotubePlugin {
     // getCookies + evaluateJavaScript (yt.config_) once login lands on music.youtube.com
     cookieDomains = listOf("music.youtube.com", "accounts.google.com")
     contact = "Piper Plumber <piper.plumber@tutamail.com>"
-    repository = "https://github.com/piper-plumber/spotube-plugin-youtube-music"
-    bugs = "https://github.com/piper-plumber/spotube-plugin-youtube-music/issues"
+    repository = "https://github.com/ejjat0909/spotube-plugin-youtube-music"
+    bugs = "https://github.com/ejjat0909/spotube-plugin-youtube-music/issues"
     license = "AGPL-3.0-or-later"
 }
 

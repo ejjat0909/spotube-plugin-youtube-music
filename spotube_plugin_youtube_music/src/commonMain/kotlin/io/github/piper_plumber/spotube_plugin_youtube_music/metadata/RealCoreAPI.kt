@@ -191,6 +191,6 @@ class RealCoreAPI(
 
     private companion object {
         const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/piper-plumber/spotube-plugin-youtube-music/releases/latest"
+            "https://api.github.com/repos/ejjat0909/spotube-plugin-youtube-music/releases/latest"
     }
 }

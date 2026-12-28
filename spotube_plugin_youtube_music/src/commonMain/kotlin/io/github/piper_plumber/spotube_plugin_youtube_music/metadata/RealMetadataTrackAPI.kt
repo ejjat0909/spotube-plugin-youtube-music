@@ -186,16 +186,18 @@ class RealMetadataTrackAPI(val youTube: YouTube) : MetadataTrackAPI {
         return ids.map { it in liked }
     }
 
-    override suspend fun saveTracks(ids: List<String>) {
-        ids.forEach { id ->
-            youTube.addSongToLibrary(id).getOrThrow()
-        }
-        likedMutex.withLock { likedSongs = null }
-    }
+    override suspend fun saveTracks(ids: List<String>) = setLiked(ids, true)
 
-    override suspend fun removeSavedTracks(ids: List<String>) {
+    override suspend fun removeSavedTracks(ids: List<String>) = setLiked(ids, false)
+
+    /**
+     * "Saved" is the liked list (what [savedTracks] and [isSavedTracks] read), so save means like.
+     * Adding to the library instead fails for songs without a library token and never fills the heart.
+     */
+    private suspend fun setLiked(ids: List<String>, like: Boolean) {
         ids.forEach { id ->
-            youTube.removeSongFromLibrary(id).getOrThrow()
+            val status = youTube.likeVideo(id, like).getOrThrow().statusCode
+            check(status == 200) { "YouTube Music refused the like: HTTP $status" }
         }
         likedMutex.withLock { likedSongs = null }
     }

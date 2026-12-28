@@ -226,14 +226,17 @@ class InnerTube(
         params: String? = null,
         continuation: String? = null,
         setLogin: Boolean = false,
+        // Sends no cookie, whatever [useLoginForBrowse] says.
+        anonymous: Boolean = false,
     ): SpotrHttpResponse {
+        val login = !anonymous && (setLogin || useLoginForBrowse)
         val authHeader = authorizationHeader()
         logger.i { "[browse] Fetching browse page" }
         val body = BrowseBody(
             context = client.toContext(
                 locale,
                 visitorData,
-                if (setLogin || useLoginForBrowse) dataSyncId else null
+                if (login) dataSyncId else null
             ),
             browseId = browseId,
             params = params,
@@ -243,8 +246,8 @@ class InnerTube(
         val res = httpClient.post {
             logger.i { "[browse] Calling browse with browseId=$browseId, params=$params, continuation=$continuation" }
             url("browse")
-            logger.i { "[browse] Set login: ${setLogin || useLoginForBrowse}" }
-            ytClient(client, setLogin = setLogin || useLoginForBrowse, authHeader)
+            logger.i { "[browse] Set login: $login" }
+            ytClient(client, setLogin = login, authHeader)
             logger.i { "[browse] continuation: $continuation" }
             continuation?.let { parameter("continuation", it) }
             logger.i { "[browse] body: $body" }

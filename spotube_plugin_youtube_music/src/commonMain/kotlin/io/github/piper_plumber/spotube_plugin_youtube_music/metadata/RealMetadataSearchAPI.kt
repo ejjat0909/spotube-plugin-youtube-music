@@ -12,6 +12,7 @@ import io.github.piper_plumber.spotube_plugin_youtube_music.core.innertube.model
 import io.github.piper_plumber.spotube_plugin_youtube_music.core.innertube.models.ArtistItem
 import io.github.piper_plumber.spotube_plugin_youtube_music.core.innertube.models.PlaylistItem
 import io.github.piper_plumber.spotube_plugin_youtube_music.core.innertube.models.SongItem
+import io.github.piper_plumber.spotube_plugin_youtube_music.core.innertube.models.WatchEndpoint
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -60,7 +61,33 @@ class RealMetadataSearchAPI(private val youTube: YouTube) : MetadataSearchAPI {
             MetadataSupportedSearchType.ALL
         )
 
+    // A pasted link is looked up directly: YouTube's text search doesn't understand URLs.
+    private suspend fun linkedTrack(link: YouTubeLink): MetadataSearchResult.Track? {
+        val id = link.videoId ?: return null
+        val song = youTube.next(WatchEndpoint(videoId = id), loadAutomix = false).getOrThrow().items.find { it.id == id }
+        return song?.let { MetadataSearchResult.Track(it.toMetadataTrack()) }
+    }
+
+    // Mixes and private lists can't be opened: they give no playlist rather than failing the song beside them.
+    private suspend fun linkedPlaylist(link: YouTubeLink): MetadataSearchResult.Playlist? =
+        link.playlistId?.let { youTube.playlist(it).getOrNull() }
+            ?.let { MetadataSearchResult.Playlist(it.playlist.toMetadataPlaylist()) }
+
+    private suspend fun linkedAlbum(link: YouTubeLink): MetadataSearchResult.Album? =
+        link.albumId?.let { youTube.album(it, withSongs = false).getOrThrow() }
+            ?.let { MetadataSearchResult.Album(it.album.toMetadataAlbumBasic()) }
+
+    private suspend fun linkedArtist(link: YouTubeLink): MetadataSearchResult.Artist? =
+        link.artistId?.let { youTube.artist(it).getOrThrow() }
+            ?.let { MetadataSearchResult.Artist(it.artist.toMetadataArtistBasic()) }
+
+    private fun <T> single(item: T?) =
+        PaginationResult(items = listOfNotNull(item), totalCount = -1, nextPagination = null)
+
     override suspend fun search(query: String): List<MetadataSearchResult> {
+        parseYouTubeLink(query)?.let { link ->
+            return listOfNotNull(linkedTrack(link), linkedPlaylist(link), linkedAlbum(link), linkedArtist(link))
+        }
         val summaryPage = youTube.searchSummary(query).getOrThrow()
         return summaryPage.summaries
             .flatMap { summary -> summary.items }
@@ -79,6 +106,7 @@ class RealMetadataSearchAPI(private val youTube: YouTube) : MetadataSearchAPI {
         query: String,
         pagination: PaginationStrategy?
     ): PaginationResult<MetadataSearchResult.Track> {
+        parseYouTubeLink(query)?.let { return single(linkedTrack(it)) }
         val continuationToken = when (pagination) {
             is PaginationStrategy.Continuation -> pagination.continuationToken
             else -> null
@@ -105,6 +133,7 @@ class RealMetadataSearchAPI(private val youTube: YouTube) : MetadataSearchAPI {
         query: String,
         pagination: PaginationStrategy?
     ): PaginationResult<MetadataSearchResult.Artist> {
+        parseYouTubeLink(query)?.let { return single(linkedArtist(it)) }
         val continuationToken = when (pagination) {
             is PaginationStrategy.Continuation -> pagination.continuationToken
             else -> null
@@ -131,6 +160,7 @@ class RealMetadataSearchAPI(private val youTube: YouTube) : MetadataSearchAPI {
         query: String,
         pagination: PaginationStrategy?
     ): PaginationResult<MetadataSearchResult.Album> {
+        parseYouTubeLink(query)?.let { return single(linkedAlbum(it)) }
         val continuationToken = when (pagination) {
             is PaginationStrategy.Continuation -> pagination.continuationToken
             else -> null
@@ -162,6 +192,7 @@ class RealMetadataSearchAPI(private val youTube: YouTube) : MetadataSearchAPI {
         query: String,
         pagination: PaginationStrategy?
     ): PaginationResult<MetadataSearchResult.Playlist> {
+        parseYouTubeLink(query)?.let { return single(linkedPlaylist(it)) }
         val token = (pagination as? PaginationStrategy.Continuation)?.continuationToken
 
         val (featured, community) = coroutineScope {
@@ -206,6 +237,7 @@ class RealMetadataSearchAPI(private val youTube: YouTube) : MetadataSearchAPI {
         query: String,
         pagination: PaginationStrategy?
     ): PaginationResult<MetadataSearchResult.User> {
+        if (parseYouTubeLink(query) != null) return single<MetadataSearchResult.User>(null)
         val continuationToken = when (pagination) {
             is PaginationStrategy.Continuation -> pagination.continuationToken
             else -> null
